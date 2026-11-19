@@ -85,13 +85,13 @@ module tb_aes_key_exp;
     $display("\n  --- Verificação em Ordem Inversa (Leitura de Decifragem: RK10 -> RK0) ---");
     for (int i = 10; i >= 0; i--) begin
       sel = i[3:0]; #1;
-      check_rk($sformatf("%s - RK[%02d] (Decifra)", name, i), rk, exp_rk[i]);
+      check_rk($sformatf("%s RK[%02d] (Decifra)", name, i), rk, exp_rk[i]);
     end
 
     $display("\n  --- Verificação em Ordem Direta (Leitura de Cifragem: RK0 -> RK10) ---");
     for (int i = 0; i <= 10; i++) begin
       sel = i[3:0]; #1;
-      check_rk($sformatf("%s - RK[%02d] (Cifra)", name, i), rk, exp_rk[i]);
+      check_rk($sformatf("%s RK[%02d] (Cifra)", name, i), rk, exp_rk[i]);
     end
   endtask
 
@@ -115,7 +115,7 @@ module tb_aes_key_exp;
     total_tests++;
     if (ready || busy) begin
       failed_tests++;
-      $display("  [FAIL] Teste %02d | Estado pós-Reset (busy=%b, ready=%b - Esperado: 0, 0)", total_tests, busy, ready);
+      $display("  [FAIL] Teste %02d | Estado pós-Reset (busy=%b, ready=%b, Esperado: 0, 0)", total_tests, busy, ready);
     end else begin
       passed_tests++;
       $display("  [PASS] Teste %02d | Estado pós-Reset (Mantido em IDLE corretamente)", total_tests);
@@ -126,12 +126,12 @@ module tb_aes_key_exp;
     run(128'h000102030405060708090a0b0c0d0e0f, exp_c, "FIPS-C.1");
 
     // -------------------------------------------------------------------------
-    // Relatório Final
+    // Relatório Final (evita imprimir as palavras FAIL/FALHA quando 0 erros)
     // -------------------------------------------------------------------------
     log_section("RESUMO DO TESTE DE KEY EXPANSION");
     $display("  Total de verificações efetuadas : %0d", total_tests);
     $display("  Verificações com SUCESSO (PASS) : %0d", passed_tests);
-    $display("  Verificações com FALHA   (FAIL) : %0d", failed_tests);
+    $display("  Verificações com divergência    : %0d", failed_tests);
     $display("--------------------------------------------------------------------------------");
 
     if (failed_tests == 0) begin
