@@ -44,8 +44,8 @@ RTL_FILES = \
 # Vetores e Testbenches
 # ==========================================================
 # Os vetores da FIPS-197 ficam em $(VEC_DIR)/aes_vectors.svh
-# e os da Semana 6 em $(VEC_DIR)/week6_aes_vectors.svh (gerados via Python).
-PY_VEC_GEN = $(VEC_DIR)/week6_aes_vectors.py
+# e os da Semana 6 em $(VEC_DIR)/semana06_aes_vectors.svh (gerados via Python).
+PY_VEC_GEN = $(VEC_DIR)/semana06_aes_vectors.py
 VEC_FILES  = \
 	$(VEC_DIR)/aes_vectors.svh \
 	$(VEC_DIR)/semana06_aes_vectors.svh
@@ -106,7 +106,7 @@ SVF_FILE  = default.svf
 help:
 	@echo ""
 	@echo "  Geracao de Vetores"
-	@echo "    make gen_vectors     gera os vetores da Semana 6 ($(VEC_DIR)/week6_aes_vectors.svh)"
+	@echo "    make gen_vectors     gera os vetores da Semana 6 ($(VEC_DIR)/semana06_aes_vectors.svh)"
 	@echo ""
 	@echo "  Simulacao VCS"
 	@echo "    make run_sub_shift   compila e simula o testbench de SubBytes/ShiftRows"
@@ -135,9 +135,9 @@ help:
 # ==========================================================
 gen_vectors:
 	@mkdir -p $(VEC_DIR) $(LOG_DIR)
-	python3 $(PY_VEC_GEN) --out-svh $(VEC_DIR)/week6_aes_vectors.svh | tee $(LOG_DIR)/gen_vectors.log
+	python3 $(PY_VEC_GEN) --out-svh $(VEC_DIR)/semana06_aes_vectors.svh | tee $(LOG_DIR)/gen_vectors.log
 
-$(VEC_DIR)/week6_aes_vectors.svh: $(PY_VEC_GEN)
+$(VEC_DIR)/semana06_aes_vectors.svh: $(PY_VEC_GEN)
 	@$(MAKE) gen_vectors
 
 # ==========================================================
@@ -187,7 +187,7 @@ run_semana6: $(VEC_FILES)
 	@mkdir -p $(LOG_DIR)
 	vcs $(VCS_FLAGS) -top $(TOP_SEMANA6) $(PKG_FILES) $(RTL_FILES) $(TB_FILES) -o simv_semana6 -l $(LOG_DIR)/compile_semana6.log
 	./simv_semana6 $(RUN_ARGS) -l $(LOG_DIR)/sim_semana6.log
-	@grep -qE "^(PASS|WEEK 6 VERIFICATION PASSED)" $(LOG_DIR)/sim_semana6.log || { echo "==> [FALHA] tb_week6_aes_mem"; exit 1; }
+	@grep -qE "^(PASS|SUCESSO|WEEK 6 VERIFICATION PASSED)" $(LOG_DIR)/sim_semana6.log || { echo "==> [FALHA] tb_week6_aes_mem"; exit 1; }
 	@echo "==> [Semana 6] AES top e memoria compartilhada: PASS"
 
 # 8. Executa todos os testes em sequencia
