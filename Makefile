@@ -37,16 +37,20 @@ RTL_FILES = \
     $(PLL_DIR)/minisoc_pll_mock.sv
 
 # ==========================================================
-# Testbenches
+# Testbenches (isolados por alvo)
 # ==========================================================
-# Os vetores da FIPS-197 ficam em $(TB_DIR)/vectors/aes_vectors.svh
-# (incluido pelos TBs da Semana 4 via `include "vectors/aes_vectors.svh").
-TB_FILES = \
-    $(TB_DIR)/tb_minisoc_aes_sub_shift.sv \
-    $(TB_DIR)/tb_semana3.sv \
-    $(TB_DIR)/tb_aes_key_exp.sv \
-    $(TB_DIR)/tb_aes_dp.sv \
-    $(TB_DIR)/tb_minisoc_semana5.sv
+TB_SUB_SHIFT = $(TB_DIR)/tb_minisoc_aes_sub_shift.sv
+TB_SEMANA3   = $(TB_DIR)/tb_semana3.sv
+TB_KEY_EXP   = $(TB_DIR)/tb_aes_key_exp.sv
+TB_DP        = $(TB_DIR)/tb_aes_dp.sv
+TB_SEMANA5   = $(TB_DIR)/tb_minisoc_semana5.sv
+
+ALL_TB_FILES = \
+    $(TB_SUB_SHIFT) \
+    $(TB_SEMANA3) \
+    $(TB_KEY_EXP) \
+    $(TB_DP) \
+    $(TB_SEMANA5)
 
 VEC_FILES = $(TB_DIR)/vectors/aes_vectors.svh
 
@@ -123,28 +127,28 @@ help:
 # 1. Executa o teste de SubBytes e ShiftRows
 run_sub_shift:
 	@mkdir -p $(LOG_DIR)
-	vcs $(VCS_FLAGS) -top $(TOP_SUB_SHIFT) $(PKG_FILES) $(RTL_FILES) $(TB_FILES) -o simv_sub_shift -l $(LOG_DIR)/compile_sub_shift.log
+	vcs $(VCS_FLAGS) -top $(TOP_SUB_SHIFT) $(PKG_FILES) $(RTL_FILES) $(TB_SUB_SHIFT) -o simv_sub_shift -l $(LOG_DIR)/compile_sub_shift.log
 	./simv_sub_shift $(RUN_ARGS) -l $(LOG_DIR)/sim_sub_shift.log
 
 # 2. Executa o teste integrado da Semana 3
 run_semana3:
 	@mkdir -p $(LOG_DIR)
-	vcs $(VCS_FLAGS) -top $(TOP_SEMANA3) $(PKG_FILES) $(RTL_FILES) $(TB_FILES) -o simv_semana3 -l $(LOG_DIR)/compile_semana3.log
+	vcs $(VCS_FLAGS) -top $(TOP_SEMANA3) $(PKG_FILES) $(RTL_FILES) $(TB_SEMANA3) -o simv_semana3 -l $(LOG_DIR)/compile_semana3.log
 	./simv_semana3 $(RUN_ARGS) -l $(LOG_DIR)/sim_semana3.log
 
 # 3. Semana 4: key expansion (vetores FIPS-197 Apendices B e C.1)
 run_key_exp: $(VEC_FILES)
 	@mkdir -p $(LOG_DIR)
-	vcs $(VCS_FLAGS) -top $(TOP_KEY_EXP) $(PKG_FILES) $(RTL_FILES) $(TB_FILES) -o simv_key_exp -l $(LOG_DIR)/compile_key_exp.log
+	vcs $(VCS_FLAGS) -top $(TOP_KEY_EXP) $(PKG_FILES) $(RTL_FILES) $(TB_KEY_EXP) -o simv_key_exp -l $(LOG_DIR)/compile_key_exp.log
 	./simv_key_exp $(RUN_ARGS) -l $(LOG_DIR)/sim_key_exp.log
-	@grep -q "^PASS" $(LOG_DIR)/sim_key_exp.log || { echo "==> [FALHA] tb_aes_key_exp"; exit 1; }
+	@grep -qE "(^|[^A-Z0-9_])PASS([^A-Z0-9_]|$$)" $(LOG_DIR)/sim_key_exp.log || { echo "==> [FALHA] $(TOP_KEY_EXP)"; exit 1; }
 
 # 4. Semana 4: datapath (C.1, B, 64 vetores aleatorios; cifra e decifra)
 run_dp: $(VEC_FILES)
 	@mkdir -p $(LOG_DIR)
-	vcs $(VCS_FLAGS) -top $(TOP_DP) $(PKG_FILES) $(RTL_FILES) $(TB_FILES) -o simv_dp -l $(LOG_DIR)/compile_dp.log
+	vcs $(VCS_FLAGS) -top $(TOP_DP) $(PKG_FILES) $(RTL_FILES) $(TB_DP) -o simv_dp -l $(LOG_DIR)/compile_dp.log
 	./simv_dp $(RUN_ARGS) -l $(LOG_DIR)/sim_dp.log
-	@grep -q "^PASS" $(LOG_DIR)/sim_dp.log || { echo "==> [FALHA] tb_aes_dp"; exit 1; }
+	@grep -qE "(^|[^A-Z0-9_])PASS([^A-Z0-9_]|$$)" $(LOG_DIR)/sim_dp.log || { echo "==> [FALHA] $(TOP_DP)"; exit 1; }
 
 # 5. Comando da Semana 4: key_exp + dp
 run_semana4: run_key_exp run_dp
@@ -153,9 +157,9 @@ run_semana4: run_key_exp run_dp
 # 6. Comando da Semana 5: SPI front-end, banco de registradores e PLL mock
 run_semana5:
 	@mkdir -p $(LOG_DIR)
-	vcs $(VCS_FLAGS) -top $(TOP_SEMANA5) $(PKG_FILES) $(RTL_FILES) $(TB_FILES) -o simv_semana5 -l $(LOG_DIR)/compile_semana5.log
+	vcs $(VCS_FLAGS) -top $(TOP_SEMANA5) $(PKG_FILES) $(RTL_FILES) $(TB_SEMANA5) -o simv_semana5 -l $(LOG_DIR)/compile_semana5.log
 	./simv_semana5 $(RUN_ARGS) -l $(LOG_DIR)/sim_semana5.log
-	@grep -qE "^(PASS|WEEK 5 VERIFICATION PASSED)" $(LOG_DIR)/sim_semana5.log || { echo "==> [FALHA] minisoc_week5_tb"; exit 1; }
+	@grep -qE "(^|[^A-Z0-9_])(PASS|WEEK 5 VERIFICATION PASSED)([^A-Z0-9_]|$$)" $(LOG_DIR)/sim_semana5.log || { echo "==> [FALHA] $(TOP_SEMANA5)"; exit 1; }
 	@echo "==> [Semana 5] SPI e PLL mock: PASS"
 
 # 7. Executa todos os testes em sequencia
@@ -168,7 +172,7 @@ run: run_all
 SEEDS ?= 1 2 3 4 5
 regress:
 	@mkdir -p $(LOG_DIR)
-	vcs $(VCS_FLAGS) -top $(TOP_SEMANA3) $(PKG_FILES) $(RTL_FILES) $(TB_FILES) -o simv_semana3 -l $(LOG_DIR)/compile_semana3.log
+	vcs $(VCS_FLAGS) -top $(TOP_SEMANA3) $(PKG_FILES) $(RTL_FILES) $(TB_SEMANA3) -o simv_semana3 -l $(LOG_DIR)/compile_semana3.log
 	@for s in $(SEEDS); do \
 		echo "==> seed $$s"; \
 		./simv_semana3 +ntb_random_seed=$$s +UVM_VERBOSITY=UVM_LOW -l $(LOG_DIR)/sim_seed$$s.log || exit 1; \
@@ -187,7 +191,7 @@ $(UPF_FILE):
 compile_upf: $(UPF_FILE)
 	@mkdir -p $(LOG_DIR)
 	vcs $(VCS_FLAGS) -lca -upf $(UPF_FILE) -Mdir=csrc_upf -o simv_upf \
-		-top $(TOP_SEMANA3) $(PKG_FILES) $(RTL_FILES) $(TB_FILES) -l $(LOG_DIR)/compile_upf.log
+		-top $(TOP_SEMANA3) $(PKG_FILES) $(RTL_FILES) $(ALL_TB_FILES) -l $(LOG_DIR)/compile_upf.log
 
 run_upf: compile_upf
 	./simv_upf $(RUN_ARGS) -l $(LOG_DIR)/sim_upf.log
@@ -238,3 +242,4 @@ clean: clean_sim clean_synth clean_fm clean_upf
 
 .PHONY: help run_sub_shift run_semana3 run_key_exp run_dp run_semana4 run_semana5 run_all run regress wave \
         compile_upf run_upf synth fm_gen formality clean_sim clean_synth clean_fm clean_upf clean
+		
