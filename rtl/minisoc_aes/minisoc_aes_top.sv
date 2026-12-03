@@ -81,7 +81,7 @@ module minisoc_aes_top #(
         input logic [8:0] nblk
     );
         logic mode_ok;
-        mode_ok = (mode == 3'b000) || (mode == 3'b001) || (mode == 3'b101);
+        mode_ok = (mode <= 3'd5);
         return mem_sel && mode_ok && (nblk >= 9'd1) && (nblk <= 9'd256);
     endfunction
 
@@ -93,14 +93,14 @@ module minisoc_aes_top #(
 
     // No modo CTR (3'b101), o AES sempre cifra o contador (encrypt), mesmo se i_decrypt=1
     always_comb begin
-        dp_dec_eff = (mode_q == 3'b101) ? 1'b0 : dec_q;
+        dp_dec_eff = (mode_q >= 3'd3) ? 1'b0 : dec_q;
     end
 
     // Instancia do datapath AES-128 (contem u_key_exp internamente)
     minisoc_aes_dp u_dp (
         .clk         (i_clk),
         .rst_n       (i_rst_n),
-        .i_key       (key_q),
+        .i_key       (dp_key_load ? i_key : key_q),
         .i_key_load  (dp_key_load),
         .o_key_ready (dp_key_ready),
         .i_start     (dp_start),
@@ -161,10 +161,12 @@ module minisoc_aes_top #(
             end
 
             ST_DP_START: begin
-                if (mode_q == 3'b001 && !dec_q)
+                if ((mode_q == 3'd1 || mode_q == 3'd2) && !dec_q)
                     dp_block_in = blk_buf_q ^ prev_ct_q; // CBC Encrypt: pre-XOR com prev_ct/IV
                 else if (mode_q == 3'b101)
-                    dp_block_in = ctr_cur_q;             // CTR: cifra o contador atual
+                    dp_block_in = iv_q ^ ctr_cur_q;             // CTR: cifra o contador atual
+                else if (mode_q == 3'd3 || mode_q == 3'd4)
+                    dp_block_in = prev_ct_q;
                 else
                     dp_block_in = blk_buf_q;             // ECB ou CBC Decrypt
 
@@ -186,9 +188,9 @@ module minisoc_aes_top #(
 
                 begin
                     logic [127:0] final_blk;
-                    if (mode_q == 3'b001 && dec_q)
+                    if ((mode_q == 3'd1 || mode_q == 3'd2) && dec_q)
                         final_blk = dp_res_q ^ prev_ct_q; // CBC Decrypt: pos-XOR com prev_ct/IV
-                    else if (mode_q == 3'b101)
+                    else if (mode_q >= 3'd3)
                         final_blk = blk_buf_q ^ dp_res_q; // CTR: XOR com o bloco original
                     else
                         final_blk = dp_res_q;             // ECB ou CBC Encrypt
@@ -273,8 +275,14 @@ module minisoc_aes_top #(
                         if (word_idx_q == 2'd3) begin
                             if (mode_q == 3'b001) begin
                                 prev_ct_q <= (!dec_q) ? dp_res_q : blk_buf_q;
-                            end else if (mode_q == 3'b101) begin
-                                ctr_cur_q <= ctr_cur_q + 128'd1;
+                            end else if (mode_q == 3'd2) begin
+                                prev_ct_q <= blk_buf_q ^ dp_res_q ^ (dec_q ? prev_ct_q : 128'd0);
+                            end else if (mode_q == 3'd3) begin
+                                prev_ct_q <= dec_q ? blk_buf_q : (blk_buf_q ^ dp_res_q);
+                            end else if (mode_q == 3'd4) begin
+                                prev_ct_q <= dp_res_q;
+                            end else if (mode_q == 3'd5) begin
+                                ctr_cur_q <= {64'd0, ctr_cur_q[63:0] + 64'd1};
                             end
 
                             word_idx_q <= 2'd0;

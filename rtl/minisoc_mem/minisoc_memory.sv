@@ -36,16 +36,17 @@ module minisoc_memory #(
     logic [DATA_WIDTH-1:0] mem_rdata_q; // Registrador de saida de leitura sincrono (1 ciclo de latencia)
 
     // Mux combinacional de entrada: seleciona qual barramento (AES ou externo) controla a memoria
+    assign active_clk = i_mem_sel_aes ? i_aes_clk : i_ext_clk;
     always_comb begin
         if (i_mem_sel_aes) begin
             // Motor AES tem a posse da memoria
-            active_clk   = i_aes_clk;
+
             active_we    = i_aes_we;
             active_addr  = i_aes_addr;
             active_wdata = i_aes_wdata;
         end else begin
             // Interface externa tem a posse da memoria
-            active_clk   = i_ext_clk;
+
             active_we    = i_ext_we;
             active_addr  = i_ext_addr;
             active_wdata = i_ext_wdata;

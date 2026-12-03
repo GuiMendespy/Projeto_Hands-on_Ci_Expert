@@ -1,96 +1,3 @@
-# ==========================================================
-# Diretorios
-# ==========================================================
-RTL_DIR   = rtl
-TB_DIR    = tb
-SYNTH_DIR = syn
-FM_DIR    = formal
-UPF_DIR   = upf
-LOG_DIR   = logs
-VEC_DIR   = $(TB_DIR)/vectors
-
-# Pastas dos blocos RTL
-AES_DP_DIR = $(RTL_DIR)/minisoc_aes
-MEM_DIR    = $(RTL_DIR)/minisoc_mem
-SPI_DIR    = $(RTL_DIR)/minisoc_spi
-PLL_DIR    = $(RTL_DIR)/minisoc_pll
-
-# ==========================================================
-# Arquivos RTL e pacotes (ordem estrita de dependencia)
-# ==========================================================
-# Pacote com as funcoes de GF(2^8) (xtime, mul2..mul14): usado por
-# mix_columns, inv_mix_columns e key_exp. Deve ser compilado primeiro.
-PKG_FILES = \
-	$(AES_DP_DIR)/minisoc_aes_gf_pkg.sv
-
-RTL_FILES = \
-	$(AES_DP_DIR)/minisoc_aes_sbox.sv \
-	$(AES_DP_DIR)/minisoc_aes_inv_sbox.sv \
-	$(AES_DP_DIR)/minisoc_aes_sub_bytes.sv \
-	$(AES_DP_DIR)/minisoc_aes_inv_sub_bytes.sv \
-	$(AES_DP_DIR)/minisoc_aes_shift_rows.sv \
-	$(AES_DP_DIR)/minisoc_aes_inv_shift_rows.sv \
-	$(AES_DP_DIR)/minisoc_aes_add_round_key.sv \
-	$(AES_DP_DIR)/minisoc_aes_mix_columns.sv \
-	$(AES_DP_DIR)/minisoc_aes_inv_mix_columns.sv \
-	$(AES_DP_DIR)/minisoc_aes_key_exp.sv \
-	$(AES_DP_DIR)/minisoc_aes_dp.sv \
-	$(AES_DP_DIR)/minisoc_aes_top.sv \
-	$(MEM_DIR)/minisoc_memory.sv \
-	$(SPI_DIR)/minisoc_spi.sv \
-	$(PLL_DIR)/minisoc_pll_mock.sv
-
-# ==========================================================
-# Vetores e Testbenches
-# ==========================================================
-# Os vetores da FIPS-197 ficam em $(VEC_DIR)/aes_vectors.svh
-# e os da Semana 6 em $(VEC_DIR)/semana06_aes_vectors.svh (gerados via Python).
-PY_VEC_GEN = $(VEC_DIR)/semana06_aes_vectors.py
-VEC_FILES  = \
-	$(VEC_DIR)/aes_vectors.svh \
-	$(VEC_DIR)/semana06_aes_vectors.svh
-
-TB_FILES = \
-	$(TB_DIR)/tb_minisoc_aes_sub_shift.sv \
-	$(TB_DIR)/tb_semana3.sv \
-	$(TB_DIR)/tb_aes_key_exp.sv \
-	$(TB_DIR)/tb_aes_dp.sv \
-	$(TB_DIR)/tb_minisoc_semana5.sv \
-	$(TB_DIR)/tb_minisoc_aes_semana6.sv
-
-# Nomes exatos dos modulos (declarados dentro dos arquivos SystemVerilog)
-TOP_SUB_SHIFT = tb_minisoc_aes_sub_shift
-TOP_SEMANA3   = tb_semana_03
-TOP_KEY_EXP   = tb_aes_key_exp
-TOP_DP        = tb_aes_dp
-TOP_SEMANA5   = tb_minisoc_semana5
-TOP_SEMANA6   = tb_minisoc_aes_semana6
-
-# ==========================================================
-# Simulacao (Synopsys VCS)
-# ==========================================================
-TIMESCALE = 1ns/1ps
-FSDB      = aes_sim.fsdb
-
-# Opcoes em tempo de execucao (ex: make run_semana6 SEED=7 TEST=meu_teste)
-SEED      ?= 1
-UVM_VERB  ?= UVM_MEDIUM
-TEST      ?=
-RUN_ARGS  = +ntb_random_seed=$(SEED) +UVM_VERBOSITY=$(UVM_VERB) $(if $(TEST),+UVM_TESTNAME=$(TEST))
-
-VCS_FLAGS = -full64 \
-	-sverilog \
-	-timescale=$(TIMESCALE) \
-	-debug_access+all \
-	-kdb \
-	-ntb_opts uvm \
-	+incdir+$(TB_DIR) \
-	+incdir+$(VEC_DIR) \
-	+incdir+$(RTL_DIR)
-
-# ==========================================================
-# UPF (baixo consumo)
-# ==========================================================
 UPF_FILE = $(UPF_DIR)/minisoc_aes.upf
 
 # ==========================================================
@@ -116,7 +23,10 @@ help:
 	@echo "    make run_semana4     Semana 4: executa run_key_exp e run_dp em sequencia"
 	@echo "    make run_semana5     Semana 5: SPI front-end, banco de registradores e PLL mock"
 	@echo "    make run_semana6     Semana 6: AES top + memoria compartilhada (18 cenarios + erros)"
-	@echo "    make run_all         executa TODOS os testes (sub_shift, semana3..semana6)"
+	@echo "    make compile_semana7 compila o top-level sem simular"
+	@echo "    make run_semana7     integracao completa MiniSoC AES"
+	@echo "    make run_all         executa TODOS os testes (sub_shift, semana3..semana7)"
+	@echo "    make wave_semana7    abre o banco KDB da Semana 7 no Verdi"
 	@echo "    make wave            abre o Verdi com o FSDB e o banco KDB"
 	@echo ""
 	@echo "  Sintese / Formal"
@@ -190,8 +100,18 @@ run_semana6: $(VEC_FILES)
 	@grep -qE "^(PASS|SUCESSO|WEEK 6 VERIFICATION PASSED)" $(LOG_DIR)/sim_semana6.log || { echo "==> [FALHA] tb_week6_aes_mem"; exit 1; }
 	@echo "==> [Semana 6] AES top e memoria compartilhada: PASS"
 
-# 8. Executa todos os testes em sequencia
-run_all: run_sub_shift run_semana3 run_semana4 run_semana5 run_semana6
+# 8. Semana 7: integracao completa (SPI, PLL, AES e memoria)
+compile_semana7:
+	@mkdir -p $(LOG_DIR)
+	vcs $(VCS_FLAGS) -top $(TOP_SEMANA7) $(PKG_FILES) $(RTL_FILES) $(TB_SEMANA7) -o simv_semana7 -l $(LOG_DIR)/compile_semana7.log
+
+run_semana7: compile_semana7
+	./simv_semana7 $(RUN_ARGS) -l $(LOG_DIR)/sim_semana7.log
+	@grep -q '^PASS Semana 7' $(LOG_DIR)/sim_semana7.log || { echo "==> [FALHA] minisoc_top_tb"; exit 1; }
+	@echo "==> [Semana 7] MiniSoC AES integrado: PASS"
+
+# 9. Executa todos os testes em sequencia
+run_all: run_sub_shift run_semana3 run_semana4 run_semana5 run_semana6 run_semana7
 
 # Atalho padrao para rodar todos os testes
 run: run_all
@@ -205,6 +125,9 @@ regress:
 		echo "==> seed $$s"; \
 		./simv_semana3 +ntb_random_seed=$$s +UVM_VERBOSITY=UVM_LOW -l $(LOG_DIR)/sim_seed$$s.log || exit 1; \
 	done
+
+wave_semana7:
+	verdi -dbdir simv_semana7.daidir &
 
 wave:
 	verdi -dbdir simv_semana3.daidir -ssf $(FSDB) &
@@ -268,5 +191,3 @@ clean_upf:
 
 clean: clean_sim clean_synth clean_fm clean_upf
 
-.PHONY: help gen_vectors run_sub_shift run_semana3 run_key_exp run_dp run_semana4 run_semana5 run_semana6 \
-        run_all run regress wave compile_upf run_upf synth fm_gen formality clean_sim clean_synth clean_fm clean_upf clean
