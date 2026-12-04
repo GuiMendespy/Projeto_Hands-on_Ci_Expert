@@ -144,4 +144,26 @@ module tb_aes_key_exp;
     $finish;
   end
 
+  // ==========================================================
+// Geracao de formas de onda para o Verdi
+// ==========================================================
+
+`ifdef FSDB
+
+initial begin : dump_waveforms
+
+    string fsdb_filename;
+
+    if (!$value$plusargs("FSDB_FILE=%s", fsdb_filename))
+        fsdb_filename = "aes_sim.fsdb";
+
+    $display("[FSDB] Gerando arquivo: %s", fsdb_filename);
+
+    $fsdbDumpfile(fsdb_filename);
+    $fsdbDumpvars(0);
+    $fsdbDumpMDA();
+
+end
+
+`endif
 endmodule
